@@ -1,0 +1,105 @@
+menu "Spy Lockbox"
+
+config SPY_WIFI_SSID
+    string "WiFi SSID"
+    default ""
+    help
+        SSID for the WiFi network the ESP32-S3 should join (STA mode).
+
+config SPY_WIFI_PASSWORD
+    string "WiFi Password"
+    default ""
+    help
+        Password for the WiFi network the ESP32-S3 should join (STA mode).
+
+config SPY_WIFI_MAXIMUM_RETRY
+    int "WiFi maximum retries"
+    default 5
+    range 1 20
+    help
+        Number of reconnect attempts before giving up.
+
+config SPY_WIFI_USE_STATIC_IP
+    bool "Use static IPv4 for WiFi STA (disables DHCP)"
+    default n
+    help
+        Leave disabled unless you need a fixed address. With DHCP (default), the ESP
+        gets an IP from the router; check the serial log for "got ip" and use that
+        address in the laptop browser (ESP ADDR on the LCD).
+
+        If you enable static IP, CONFIG_SPY_WIFI_STATIC_IP must be on the same subnet
+        as your laptop, unused by any other device, and STATIC_GW / STATIC_NETMASK
+        must match the new router. Wrong static settings after changing WiFi or
+        location are a common reason the device "works at home" but not elsewhere.
+
+config SPY_WIFI_STATIC_IP
+    string "Static STA IPv4 address"
+    default "192.168.1.198"
+    depends on SPY_WIFI_USE_STATIC_IP
+    help
+        Example: 192.168.1.198 — must match router LAN subnet and be free.
+
+config SPY_WIFI_STATIC_GW
+    string "Static STA default gateway"
+    default "192.168.1.1"
+    depends on SPY_WIFI_USE_STATIC_IP
+    help
+        Usually the router's LAN IP on that subnet.
+
+config SPY_WIFI_STATIC_NETMASK
+    string "Static STA netmask"
+    default "255.255.255.0"
+    depends on SPY_WIFI_USE_STATIC_IP
+    help
+        Typically 255.255.255.0 for home networks; must match the router.
+
+config SPY_EMBEDDED_LEADERBOARD
+    bool "Leaderboard + start-run web UI on this device (single ESP)"
+    default y
+    help
+        Serves / and /api/* on the same HTTP port as puzzle 1. Start persists session to
+        NVS and unblocks the puzzle flow without rebooting (WiFi stays up). After a power
+        cycle, pending session is restored from NVS if the room id still matches.
+        No second ESP or SPY_COORDINATOR_HOST required.
+
+config SPY_FIELD_TERMINAL_DEFAULT_ESP_URL
+    string "Default ESP base URL for field-terminal HTML (phone + puzzle4)"
+    default "http://172.28.102.168"
+    depends on SPY_EMBEDDED_LEADERBOARD
+    help
+        Shown on the embedded leaderboard Start panel as "Field terminal ESP base URL"
+        (read-only), and should match the phone/puzzle4 "ESP node" field. Match your lab
+        network: same value as defaults in tools/phone_client and tools/puzzle4_client,
+        or the real STA IP from serial / LCD if DHCP assigns something else.
+
+config SPY_COORDINATOR_ENABLE
+    bool "Use a separate coordinator ESP over WiFi (advanced)"
+    default n
+    depends on !SPY_EMBEDDED_LEADERBOARD
+    help
+        When disabled (default with embedded leaderboard), session and times are handled
+        on this chip. Enable only if you use a second board running coordinator_timer.
+
+config SPY_COORDINATOR_HOST
+    string "Coordinator IPv4 or hostname"
+    default ""
+    depends on SPY_COORDINATOR_ENABLE
+    help
+        Example: 192.168.1.70 (same LAN as this room ESP).
+
+config SPY_COORDINATOR_PORT
+    int "Coordinator HTTP port"
+    default 80
+    depends on SPY_COORDINATOR_ENABLE
+    range 1 65535
+
+config SPY_COORDINATOR_ROOM_ID
+    string "This install's room id (must match \"Room id\" on Start form)"
+    default "spy_lockbox"
+    depends on SPY_EMBEDDED_LEADERBOARD || SPY_COORDINATOR_ENABLE
+    help
+        For embedded mode: the web Start form room id must match this string or the
+        pending session is ignored after reboot.
+
+endmenu
+

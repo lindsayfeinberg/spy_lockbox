@@ -1,0 +1,27 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "codeword.c"
+        "morse.c"
+        "display.c"
+        "signal_intercept.c"
+        "puzzle1_wifi.c"
+        "puzzle4_http.c"
+        "room3_memory.c"
+        "room_leaderboard.c"
+        "coordinator_client.c"
+    INCLUDE_DIRS "."
+    REQUIRES
+        driver
+        esp_timer
+        esp_lcd
+        esp_lvgl_port
+        lvgl
+        esp_wifi
+        nvs_flash
+        esp_event
+        esp_netif
+        esp_http_server
+        esp_http_client
+        json
+)
