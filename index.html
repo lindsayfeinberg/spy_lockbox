@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spy Agency Lockbox — Field Terminal</title>
+    <style>
+      :root {
+        --bg: #0a1628;
+        --panel: #0d1f35;
+        --gold: #e8c547;
+        --teal: #00d4aa;
+        --muted: #5a7a8a;
+        --text: #c8d0d8;
+        --dim: #6a5a4a;
+        --bad: #ff6b6b;
+        --good: #5ee4a3;
+        --input-bg: #061018;
+        --border: #2a4a62;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "SF Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        padding: 1.25rem;
+        line-height: 1.45;
+      }
+
+      .masthead {
+        text-align: center;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .masthead .line1 {
+        color: var(--gold);
+        font-size: 0.85rem;
+        letter-spacing: 0.35em;
+        text-transform: uppercase;
+        margin: 0;
+      }
+
+      .masthead .line2 {
+        color: var(--teal);
+        font-size: 1.35rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin: 0.25rem 0 0;
+      }
+
+      .masthead .banner {
+        color: var(--muted);
+        font-size: 0.7rem;
+        margin: 0.75rem 0 0;
+        letter-spacing: 0.15em;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 1rem 1.1rem;
+        max-width: 32rem;
+        margin: 0 auto 1rem;
+      }
+
+      label {
+        display: block;
+        color: var(--muted);
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 0.35rem;
+      }
+
+      input {
+        width: 100%;
+        padding: 0.65rem 0.75rem;
+        font-size: 0.9rem;
+        font-family: inherit;
+        background: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: 3px;
+        color: var(--text);
+      }
+
+      input:focus {
+        outline: none;
+        border-color: var(--teal);
+        box-shadow: 0 0 0 1px var(--teal);
+      }
+
+      .hint {
+        color: var(--dim);
+        font-size: 0.65rem;
+        margin-top: 0.35rem;
+      }
+
+      .row {
+        margin-bottom: 1rem;
+      }
+
+      .row:last-child {
+        margin-bottom: 0;
+      }
+
+      button {
+        width: 100%;
+        padding: 0.85rem 1rem;
+        font-family: inherit;
+        font-size: 0.85rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        background: linear-gradient(180deg, #1a4a58 0%, #0f3544 100%);
+        color: var(--teal);
+        border: 1px solid var(--teal);
+        border-radius: 3px;
+        cursor: pointer;
+      }
+
+      button:hover {
+        filter: brightness(1.08);
+      }
+
+      button:active {
+        transform: scale(0.99);
+      }
+
+      .answer-wrap {
+        max-width: 32rem;
+        margin: 1.25rem auto 0;
+      }
+
+      .answer-label {
+        color: var(--muted);
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+      }
+
+      .answer-box {
+        min-height: 5.5rem;
+        padding: 1rem 1.1rem;
+        background: var(--input-bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        font-size: 0.9rem;
+        line-height: 1.55;
+      }
+
+      .answer-box.idle {
+        color: var(--muted);
+        font-style: italic;
+      }
+
+      .answer-box.working {
+        color: var(--gold);
+        border-color: var(--gold);
+      }
+
+      .answer-box.correct {
+        color: var(--good);
+        border-color: var(--good);
+        background: rgba(94, 228, 163, 0.06);
+      }
+
+      .answer-box.incorrect {
+        color: var(--bad);
+        border-color: var(--bad);
+        background: rgba(255, 107, 107, 0.06);
+      }
+
+      .answer-box.error {
+        color: var(--bad);
+        border-color: #884444;
+      }
+
+      .footer {
+        text-align: center;
+        color: var(--dim);
+        font-size: 0.65rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        margin-top: 1.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="masthead">
+      <p class="line1">Spy Agency</p>
+      <p class="line2">Lockbox</p>
+      <p class="banner">— PUZZLE 1 / VOICE AUTH — FIELD TERMINAL</p>
+    </header>
+
+    <div class="panel">
+      <div class="row">
+        <label for="proxyUrl">Whisper uplink (proxy)</label>
+        <input id="proxyUrl" value="http://localhost:8081" autocomplete="off" />
+        <div class="hint">Example: <code>http://YOUR_LAPTOP_IP:8081</code></div>
+      </div>
+      <div class="row">
+        <label for="espUrl">ESP node (lockbox)</label>
+        <input id="espUrl" value="http://172.28.102.168" autocomplete="off" />
+        <div class="hint">Match <strong>ESP ADDR</strong> on the device display.</div>
+      </div>
+      <div class="row">
+        <button id="btn" type="button">Start recording</button>
+      </div>
+    </div>
+
+    <div class="answer-wrap">
+      <div class="answer-label">Verification</div>
+      <div id="answerBox" class="answer-box idle" aria-live="polite">
+        Awaiting voice sample.
+      </div>
+    </div>
+
+    <p class="footer">Agent eyes only</p>
+
+    <script>
+      const btn = document.getElementById("btn");
+      const answerBox = document.getElementById("answerBox");
+      const proxyUrlEl = document.getElementById("proxyUrl");
+      const espUrlEl = document.getElementById("espUrl");
+
+      let mediaRecorder = null;
+      let chunks = [];
+
+      function pickRecorderMime() {
+        const types = [
+          "audio/webm;codecs=opus",
+          "audio/webm",
+          "audio/mp4",
+          "audio/aac",
+        ];
+        for (const t of types) {
+          try {
+            if (MediaRecorder.isTypeSupported(t)) return t;
+          } catch (_) {
+            /* ignore */
+          }
+        }
+        return "";
+      }
+
+      function extensionForBlobType(blobType) {
+        const t = (blobType || "").toLowerCase();
+        if (t.includes("mp4") || t.includes("aac") || t.includes("x-m4a"))
+          return "m4a";
+        if (t.includes("ogg")) return "ogg";
+        if (t.includes("mpeg") || t.includes("mp3")) return "mp3";
+        return "webm";
+      }
+
+      function setAnswer(className, text) {
+        answerBox.className = "answer-box " + className;
+        answerBox.textContent = text;
+      }
+
+      async function start() {
+        chunks = [];
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = pickRecorderMime();
+        mediaRecorder = mime
+          ? new MediaRecorder(stream, { mimeType: mime })
+          : new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
+        mediaRecorder.onstop = async () => {
+          try {
+            setAnswer("working", "Processing audio…");
+            const blobType =
+              (mediaRecorder && mediaRecorder.mimeType) ||
+              chunks[0]?.type ||
+              "audio/webm";
+            const blob = new Blob(chunks, { type: blobType });
+            const ext = extensionForBlobType(blob.type);
+            const fd = new FormData();
+            fd.append("audio", blob, "speech." + ext);
+
+            const proxyBase = proxyUrlEl.value.replace(/\/+$/, "");
+            const tr = await fetch(proxyBase + "/transcribe", { method: "POST", body: fd });
+            if (!tr.ok) {
+              throw new Error("proxy HTTP " + tr.status);
+            }
+            const trJson = await tr.json();
+            const transcript = trJson.transcript || "";
+
+            const espBase = espUrlEl.value.replace(/\/+$/, "");
+            const submit = await fetch(espBase + "/puzzle1/submit", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ transcript }),
+            });
+            let submitJson = {};
+            try {
+              submitJson = await submit.json();
+            } catch (_) {
+              throw new Error("ESP response not JSON (HTTP " + submit.status + ")");
+            }
+            if (!submit.ok) {
+              throw new Error("ESP HTTP " + submit.status);
+            }
+
+            if (submitJson.ok === true) {
+              const cw = submitJson.codeword;
+              if (typeof cw === "string" && cw.length > 0) {
+                setAnswer("correct", "CORRECT — Codeword is " + cw + ".");
+              } else {
+                setAnswer("correct", "CORRECT — Codeword verified.");
+              }
+            } else {
+              setAnswer(
+                "incorrect",
+                "INCORRECT — Codeword not picked up."
+              );
+            }
+          } catch (e) {
+            setAnswer("error", "Uplink failed — " + String(e.message || e));
+          }
+        };
+        mediaRecorder.start(100);
+        btn.textContent = "Stop recording";
+        setAnswer("working", "Recording… speak now.");
+      }
+
+      async function stop() {
+        if (!mediaRecorder) return;
+        mediaRecorder.stop();
+        btn.textContent = "Start recording";
+      }
+
+      btn.addEventListener("click", async () => {
+        try {
+          if (!mediaRecorder || mediaRecorder.state === "inactive") await start();
+          else await stop();
+        } catch (e) {
+          setAnswer("error", "Microphone / start failed — " + String(e.message || e));
+        }
+      });
+    </script>
+  </body>
+</html>

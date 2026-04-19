@@ -1,75 +1,51 @@
-# Spy Agency Lockbox
+## Whisper proxy (local)
 
-Firmware for an **ESP32-S3** “escape room” lockbox: **ILI9341** display with **LVGL**, **Wi-Fi (STA)**, and an on-device HTTP server for puzzle 1 (voice) and puzzle 4 (field terminal), plus optional **embedded leaderboard** on the same chip.
+This is a tiny local server that holds your OpenAI API key and exposes a browser-friendly endpoint:
 
-## What it does
+- `POST /transcribe` (multipart form-data, field name: `audio`) → `{ "transcript": "..." }`
+- On failure: `{ "error": "transcription_failed", "detail": "..." }`
 
-The room runs **four puzzles in order**:
+**Puzzle 4 (Final decryption)** — same `OPENAI_API_KEY`, Chat Completions JSON riddle + secret word:
 
-1. **Puzzle 1 — Voice / Morse**  
-   The codeword is sent as **Morse on an LED** while the phone/laptop uses **`tools/phone_client`** (browser mic → local **Whisper proxy** → `POST /puzzle1/submit` on the ESP). Wi-Fi must be up; the LCD shows the ESP’s URL / IP.
+- `POST /puzzle4/new` (JSON body optional) → `{ "sessionId", "riddle" }`
+- `POST /puzzle4/guess` with `{ "sessionId", "guess" }` → `{ "ok": true }` on correct word; `{ "ok": false, "attemptsLeft": n }` on wrong; `{ "ok": false, "locked": true }` after **3** wrong guesses. The answer is never returned unless the player is correct.
+- `POST /puzzle4/hint` with `{ "sessionId" }` → up to **3** hints per session: `{ "hint", "hintNumber", "remaining" }`; then `{ "exhausted": true }`. Hints do not count as wrong guesses. Locked sessions return **403**.
+- Optional: `PUZZLE4_MODEL` (default `gpt-4o-mini`).
 
-2. **Puzzle 2 — Signal intercept**  
-   **Buzzer** plays **N beeps per digit**, digits **1–9 only** (no 0 / no “ten beeps”). **LED** flashes for operators (+ − × ÷). Players enter a **three-digit code** from GPIO buttons matching the evaluated expression.
+**Security note:** This is for local demos. Anyone who can reach the proxy can mint riddles or brute-force sessions if they know `sessionId`.
 
-3. **Puzzle 3 — Memory sync**  
-   GPIO **LED / button** timing puzzle (`room3_memory`).
+The field HTML page calls **`POST http://<ESP_IP>/puzzle4/complete`** (no auth) so the lockbox LCD can show “escape” — fine on a trusted LAN only.
 
-4. **Puzzle 4 — Field terminal**  
-   Laptop uses **`tools/puzzle4_client`** against the ESP; completion is **`POST /puzzle4/complete`**. The LCD shows the escape screen when done.
+The server uses an **IPv4-only HTTPS agent** (`family: 4`, `keepAlive: false`) to reduce `ECONNRESET` issues on some home/school networks.
 
-### Agency runs and the leaderboard
-
-With **embedded leaderboard** (default in `sdkconfig.defaults`), the ESP serves a small **web UI** (`/`) and JSON APIs (`/api/run/start`, `/api/state`, `/api/leaderboard`, etc.) on the same HTTP port as puzzle 1.
-
-- **Start** (call sign + room id) arms a **session** (stored in NVS), then the lockbox begins the puzzle flow. After **Start**, there is a **5 second pause** before Morse / puzzle 1 starts (time to get ready).
-- **Leaderboard** rows are **per (room id, player)** with **best full-run time** in seconds; the API and page list rows **ranked fastest first** (`rank` in JSON).
-- **Field terminal ESP base URL** on that page defaults from **menuconfig** (`SPY_FIELD_TERMINAL_DEFAULT_ESP_URL`); you can **edit it in the browser** for home/lab testing—value is remembered via **localStorage** (same idea as the phone/puzzle4 HTML tools).
-
-Optional **second ESP** running **`coordinator_timer/`**: separate coordinator firmware with its own Wi-Fi, **reset URLs** per install slot, and session/leaderboard NVS—enable **`SPY_COORDINATOR_*`** on the lockbox only when not using embedded leaderboard (see `main/Kconfig.projbuild`).
-
-## Configuration
-
-- **Wi-Fi:** `idf.py menuconfig` → **Spy Lockbox** → SSID, password, retries; optional **static IP** (otherwise use DHCP and read **ESP ADDR** from serial / LCD).
-- **Room id** must match between menuconfig and the Start form when using embedded mode.
-- **`sdkconfig`** is usually gitignored; copy options into **`sdkconfig.defaults`** for defaults you want in-repo (e.g. embedded leaderboard, default field URL).
-
-## Laptop / phone tools (not flashed to ESP)
-
-| Path | Role |
-|------|------|
-| `tools/phone_client/` | Browser UI for puzzle 1 (ESP + optional Whisper proxy URL). |
-| `tools/puzzle4_client/` | Browser UI for puzzle 4 (ESP base URL + OpenAI for riddles if used). |
-| `tools/whisper_proxy/` | Small Node server: mic → transcription → your app. |
-
-## Build and flash
+### Run
 
 ```bash
-cd spy_lockbox
-idf.py set-target esp32s3
-idf.py build flash monitor
+cd spy_lockbox/tools/whisper_proxy
+npm install
+unset HTTP_PROXY HTTPS_PROXY http_proxy https_proxy ALL_PROXY all_proxy
+export OPENAI_API_KEY='sk-...'
+npm start
 ```
 
-For the standalone coordinator only:
+Optional:
 
 ```bash
-cd coordinator_timer
-idf.py set-target esp32s3  
-idf.py build flash monitor
+export NODE_OPTIONS=--dns-result-order=ipv4first
 ```
 
-## Project layout (high level)
+Default port is `8081` (override with `PORT=...`).
 
+### If you still see `ECONNRESET` / empty transcripts
+
+- Try your **phone hotspot** for the laptop (some ISPs reset long uploads to `api.openai.com`).
+- Turn **VPN off** for a test.
+- Verify a real upload from the same machine:
+
+```bash
+curl -v https://api.openai.com/v1/audio/transcriptions \
+  -H "Authorization: Bearer $OPENAI_API_KEY" \
+  -F model=whisper-1 \
+  -F file=@/full/path/to/small.webm
 ```
-spy_lockbox/
-├── CMakeLists.txt
-├── partitions.csv
-├── sdkconfig.defaults
-├── main/                    # Lockbox application (puzzles, display, HTTP, optional embedded LB)
-├── coordinator_timer/       # Optional separate coordinator binary
-└── tools/                   # phone_client, puzzle4_client, whisper_proxy
-```
 
-## Note on targets
-
-The stock Espressif “supported targets” table in older templates does not define this project; this firmware is developed for **ESP32-S3** with the pin map in `main/esp32s3_box_lcd_config.h` and related headers.
